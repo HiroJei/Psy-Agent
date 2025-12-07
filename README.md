@@ -1,36 +1,121 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Psy Agent (AutoAgent)
 
-## Getting Started
+AI-powered recurring payments secured by SDKeys and ZK proofs, built for Psy Protocol.
 
-First, run the development server:
+Creators: HiroJei & SyntaxSurge
+Repository: https://github.com/HiroJei/Psy-Agent
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Overview
+
+Psy Agent automates on-chain recurring payments from SDKey-based identities. Policies enforce limits, recipients, tokens, and frequency. A scheduler triggers due payments; proofs record compliance; integrations can forward execution to a real Psy agent/testnet.
+
+## Features
+
+- Payment identities with SDKeys and policy configs
+- Agent delegation with permission checks
+- Manual and scheduled payment execution
+- Proof explorer for payment compliance artifacts
+- Supabase auth and data store with RLS
+- Rust core for policy validation and mock proving
+
+## Architecture
+
+- Frontend: Next.js + TypeScript + Tailwind (`src/app/**`)
+- API routes: Next.js Route Handlers (`src/app/api/**`) using Supabase server client
+- Rust core: Tauri library (`src-tauri/src/**`) for SDKey/policy/prover/agent executor
+- ZK circuits: Circom scaffold (`zk/policy.circom`) with build docs (`zk/README.md`)
+- Scheduler: Vercel cron (`vercel.json`) hits `/api/scheduler/run`
+
+Key files:
+- `src-tauri/src/policy.rs` policy validation and tests
+- `src-tauri/src/sdkey.rs` SDKey model, registry, delegation rules
+- `src-tauri/src/prover.rs` mock prover/verifier
+- `src-tauri/src/psy.rs` Psy SDK trait + mock
+- `src-tauri/src/agent_executor.rs` execution orchestration
+- `src/middleware.ts` route gating
+- `src/lib/psy.ts` HTTP client for real Psy agent
+- `src/lib/supabase-server.ts` server-side Supabase client (cookie session)
+
+## Environment
+
+Create `psy-autoagent/.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=your-url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+NEXT_PUBLIC_DEV_ALLOW_ANON=true
+
+PSY_API_URL=https://your-psy-endpoint
+PSY_API_KEY=your-psy-api-key
+PSY_TESTNET_RPC=https://your-testnet-rpc
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Notes:
+- `SUPABASE_SERVICE_ROLE_KEY` is required only for dev utilities (e.g., email verify endpoint). Do not expose client-side.
+- `NEXT_PUBLIC_DEV_ALLOW_ANON=true` allows local navigation but does not bypass RLS; writes still require auth.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Install and run:
 
-## Learn More
+```
+npm install
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open `http://localhost:3001` (if 3000 busy).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Auth:
+- Register and confirm email (SMTP) or use the dev verify button on login (requires `SUPABASE_SERVICE_ROLE_KEY`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Seed demo data:
+- On `/dashboard`, click “Seed Demo” to create an identity and an agent.
 
-## Deploy on Vercel
+## API Endpoints
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `POST /api/identities/create` create identity
+- `POST /api/agents/delegate` create agent for an identity
+- `POST /api/payments/execute` execute via Psy and record payment
+- `POST /api/scheduler/run` run due payments (used by Vercel cron)
+- `POST /api/auth/confirm` dev-only email confirmation (service role key)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scheduler
+
+`vercel.json` configures a daily cron:
+
+```
+{
+  "crons": [{ "path": "/api/scheduler/run", "schedule": "0 9 * * *" }]
+}
+```
+
+## ZK Circuit
+
+- Circom scaffold: `zk/policy.circom`
+- Build docs: `zk/README.md`
+- Replace mock prover in Rust with wasm witness and Groth16 proof once finalized.
+
+## Rust Core
+
+Run tests:
+
+```
+cargo test
+```
+
+All unit tests pass in `src-tauri` for policy, SDKey, delegation, and hashing.
+
+## Security
+
+- Never expose the service role key to the browser.
+- RLS requires authenticated writes; dev bypass is UI-only.
+- Store API keys in `.env.local`; do not commit secrets.
+
+## License
+
+MIT
+
+## Credits
+
+Built by HiroJei & SyntaxSurge. Repository: https://github.com/HiroJei/Psy-Agent
